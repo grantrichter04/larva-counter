@@ -10,7 +10,7 @@ Android app that counts zebrafish eggs or larvae in a dish photo, fully on the p
 The **Fewer / More** slider changes how sure the model must be before it counts something; moving it clears your taps.
 
 ## Install / update
-Download the APK from the latest release on this repo (sign in to GitHub in the phone's browser first, the repo is private), open it, and allow installing from the browser when Android asks. Updates install over the top; saved counts stay.
+Download the APK from the latest release on this repo, open it, and allow installing from the browser when Android asks. Updates install over the top; saved counts stay.
 
 ## Getting saved counts back (for retraining)
 - USB: plug the phone into the PC and copy `Android/data/io.github.grantrichter04.larvacounter/files/counts/` (or `adb pull /sdcard/Android/data/io.github.grantrichter04.larvacounter/files/counts`). **Uninstalling the app deletes this folder**, so copy it off first; updates keep it.
