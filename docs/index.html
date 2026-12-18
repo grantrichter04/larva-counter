@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Larva Counter</title>
+<meta name="theme-color" content="#202124">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Larva Counter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #202124; color: #fff;
+    font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden;
+    overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .hidden { display: none !important; }
+  .top { display: flex; align-items: center; padding: 8px 12px; gap: 14px; }
+  .top label { font-size: 18px; display: flex; align-items: center; gap: 6px; }
+  .top input[type=radio] { width: 20px; height: 20px; accent-color: #fff; }
+  #count { margin-left: auto; font-size: 34px; font-weight: 700; }
+  .stage { position: relative; flex: 1; min-height: 0; }
+  #dots { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 32px; color: #bbb; white-space: pre-line; pointer-events: none; }
+  .spinner { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%;
+    border: 4px solid #8ab4f8; border-top-color: transparent; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .slider { display: flex; align-items: center; gap: 10px; padding: 4px 14px; color: #bbb; }
+  .slider input { flex: 1; accent-color: #26a69a; touch-action: pan-x; }
+  .buttons { display: flex; gap: 8px; padding: 6px 8px; }
+  button { font: inherit; border: 0; border-radius: 6px; padding: 14px 6px; background: #dadce0; color: #202124;
+    font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; touch-action: manipulation; }
+  button:active { background: #bdc1c6; }
+  .buttons button { flex: 1; }
+  .buttons .wide { flex: 1.4; }
+  .bottom { display: flex; align-items: center; padding: 2px 14px 8px; gap: 6px; }
+  #status { flex: 1; color: #bbb; font-size: 13px; }
+  .link { background: none; color: #8ab4f8; padding: 10px 8px; }
+  .link:active { background: #303134; }
+  /* camera */
+  #camScreen { background: #000; }
+  #camScreen .msg { text-align: center; padding: 12px; }
+  #camBox { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #ringCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #camScreen .buttons { padding: 12px; }
+  #shutter { flex: 2; font-size: 18px; padding: 20px 6px; }
+  /* saved list */
+  #savedScreen { overflow: hidden; }
+  #savedScreen h2 { font-size: 17px; font-weight: 400; margin: 0; padding: 16px 16px 8px; }
+  #savedList { flex: 1; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-bottom: 1px solid #303134; }
+  .row:active { background: #303134; }
+  .row img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; background: #000; }
+  .row .t1 { font-size: 18px; }
+  .row .t2 { font-size: 14px; color: #bbb; }
+  #toast { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: #3c4043; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 15px; max-width: 90%;
+    text-align: center; pointer-events: none; transition: opacity 0.3s; opacity: 0; z-index: 10; }
+</style>
+</head>
+<body>
+
+<div id="mainScreen" class="screen">
+  <div class="top">
+    <label><input type="radio" name="kind" value="eggs" checked> Eggs</label>
+    <label><input type="radio" name="kind" value="larvae"> Larvae</label>
+    <div id="count">–</div>
+  </div>
+  <div class="stage">
+    <canvas id="dots"></canvas>
+    <div id="hint">Pick Eggs or Larvae, then tap Photo and line the dish up with the white ring.
+
+Tap a ring to remove it, tap a missed one to add it.
+Pinch to zoom, double-tap to zoom out.</div>
+    <div id="busy" class="spinner hidden"></div>
+  </div>
+  <div class="slider"><span>Fewer</span><input id="sens" type="range" min="0" max="70" step="1"><span>More</span></div>
+  <div class="buttons">
+    <button id="btnPhoto" class="wide">Photo</button>
+    <button id="btnGallery">Gallery</button>
+    <button id="btnUndo">Undo</button>
+    <button id="btnSave">Save</button>
+  </div>
+  <div class="bottom">
+    <div id="status">Loading…</div>
+    <button id="btnSaved" class="link">Saved</button>
+    <button id="btnExport" class="link">Export</button>
+  </div>
+  <input id="fileInput" type="file" accept="image/*" class="hidden">
+</div>
+
+<div id="camScreen" class="screen hidden">
+  <div class="msg">Hold the phone flat above the dish.<br>Line the dish's outer edge up with the ring.</div>
+  <div id="camBox">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="ringCanvas"></canvas>
+  </div>
+  <div class="buttons">
+    <button id="camCancel">Cancel</button>
+    <button id="shutter">Take photo</button>
+  </div>
+</div>
+
+<div id="savedScreen" class="screen hidden">
+  <h2 id="savedTitle">Saved counts</h2>
+  <div id="savedList"></div>
+  <div class="buttons"><button id="savedBack">Back</button></div>
+</div>
+
+<div id="toast"></div>
+
+<script src="ort/ort.wasm.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
