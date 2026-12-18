@@ -52,6 +52,8 @@ Saved counts are used to retrain the app so it gets better. Either:
 - Plug the phone into a computer with a USB cable, choose **File transfer** on the phone, and copy the folder
   `Android/data/io.github.grantrichter04.larvacounter/files/counts`.
 
+See [ROADMAP.md](ROADMAP.md) for planned features.
+
 ---
 
 ## Technical details
