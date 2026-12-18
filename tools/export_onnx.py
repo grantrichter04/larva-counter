@@ -1,4 +1,5 @@
-"""Export a trained TinyUNet (from larvae-screening/src/detector.py) to ONNX for the Android app.
+"""Export a trained detector (from larvae-screening/src/detector.py) to ONNX for the Android app.
+The architecture (TinyUNet, or MNV3UNet from roadmap 1b) is read from the run's config.json.
 
 The exported graph does the whole post-processing too, so the app only has to
 threshold one output:
@@ -34,7 +35,7 @@ class WithPeaks(nn.Module):
 
 
 def main(run_dir, out):
-    net = D.TinyUNet()
+    net = D.make_model(D.run_arch(run_dir), pretrained=False)  # arch from the run's config.json (default TinyUNet)
     net.load_state_dict(torch.load(Path(run_dir) / "model.pt", map_location="cpu", weights_only=True))
     net.eval()
     model = WithPeaks(net).eval()

@@ -8,14 +8,14 @@ const VERSION = "web-1.2";
 const TARGET_LONG = 2212;   // photos are kept with this long side (as in training)
 const MODEL_LONG = 1024;    // the model sees the photo at this long side
 const KINDS = {
-  eggs:   { label: "eggs",   model: "models/eggs.onnx",   thresh: 0.5 },
-  larvae: { label: "larvae", model: "models/larvae.onnx", thresh: 0.35 },
+  eggs:   { label: "eggs",   model: "models/eggs.onnx",   thresh: 0.4 },
+  larvae: { label: "larvae", model: "models/larvae.onnx", thresh: 0.45 },
 };
 
 const $ = (id) => document.getElementById(id);
 const state = {
   kind: "eggs", photo: null /* canvas */, source: "", ring: null /* [cx,cy,r] px */,
-  result: null, autoPoints: [], points: [], autoCount: 0, thresh: 0.5, runMs: 0,
+  result: null, autoPoints: [], points: [], autoCount: 0, thresh: 0.4, runMs: 0,
   undo: [], added: 0, removed: 0, editBase: null, editInfo: null, savedCount: -1,
 };
 

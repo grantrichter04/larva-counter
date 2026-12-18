@@ -15,6 +15,8 @@ The models in the app were trained on every labelled photo there was, so the fir
 The current models learn from scratch on a few dozen photos. Swap the network's first half (the encoder) for a small one pretrained on ImageNet,
 e.g. MobileNetV3: it should be fooled less by reflections, bench specks and textured backgrounds, which cause most false hits now.
 Still a few MB and fast on the phone. Keep it only if it beats the current model on the held-back test saves.
+**Tested 18/12 (v1.3):** on the photos held out at the time, clearly better on eggs, equal on larvae, ~1.8× faster, so v1.3 uses it for both.
+Still to do: confirm on the first batch of test saves.
 
 ## 2. Read the lid label (later)
 Read the label from the **same photo**: the lid is placed next to the dish.

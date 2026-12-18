@@ -1,6 +1,6 @@
 // Offline support: keep the app, runtime and models on the phone after the first visit.
 // Bump VERSION whenever any file below changes, so phones fetch the new copies.
-const VERSION = "lc-web-1.2";
+const VERSION = "lc-web-1.3";
 const FILES = [
   "./", "index.html", "app.js", "manifest.webmanifest",
   "ort/ort.wasm.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.wasm",

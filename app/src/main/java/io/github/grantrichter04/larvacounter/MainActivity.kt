@@ -29,10 +29,10 @@ import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
 
-    /** Per kind: model file, default threshold (chosen on held-out photos, 2026-12-18). */
+    /** Per kind: model file, default threshold (chosen on held-out photos for the pretrained models, 2026-12-18). */
     private enum class Kind(val label: String, val asset: String, val thresh: Float) {
-        EGGS("eggs", "eggs.onnx", 0.5f),
-        LARVAE("larvae", "larvae.onnx", 0.35f),
+        EGGS("eggs", "eggs.onnx", 0.4f),
+        LARVAE("larvae", "larvae.onnx", 0.45f),
     }
 
     private lateinit var dots: DotView
