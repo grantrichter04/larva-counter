@@ -1,0 +1,2 @@
+onnxruntime-web 1.20.1 (https://github.com/microsoft/onnxruntime)
+Copyright (c) Microsoft Corporation. MIT License.
