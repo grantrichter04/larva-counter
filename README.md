@@ -1,31 +1,65 @@
 # Larva Counter
 
-Android app that counts zebrafish eggs or larvae in a dish photo, fully on the phone (no internet).
+An Android app that counts zebrafish **eggs** or **larvae** in a Petri dish from a photo.
+Everything happens on the phone: no internet, no account, nothing is uploaded.
 
-1. Pick **Eggs** or **Larvae**, tap **Photo**, hold the phone flat above the dish and line the dish's edge up with the white ring. Anything the model finds outside the ring is ignored.
-2. A ring appears on each one found, with the count at the top.
-3. Tap a ring to remove it, tap a missed one to add it (blue). Pinch to zoom, double-tap to zoom out. **Undo** reverses the last tap.
-4. **Save** stores the photo plus the final rings in the app's own folder on the phone (kept out of the Gallery). **Gallery** counts an existing photo instead (no ring, so nothing is ignored).
+## Install it (Android phone)
 
-**Saved** lists past counts (newest first). Tap one to reopen it with its rings, fix them, and **Save** again: it updates that count in place (keeps its original time and test/train split, adds an `edited` time).
+You only do steps 3–4 the first time.
 
-The **Fewer / More** slider changes how sure the model must be before it counts something; moving it clears your taps.
+1. On your phone, open **https://github.com/grantrichter04/larva-counter/releases/latest**
+2. Under **Assets**, tap the file ending in **.apk** (for example `LarvaCounter-1.2.apk`). It downloads.
+3. Open the downloaded file (tap the download notification, or find it in the **Files** app under Downloads).
+4. Android will say something like *"For your security, your phone is not allowed to install unknown apps from this source."*
+   Tap **Settings**, switch on **Allow from this source**, then go back.
+   (This allows apps from outside the Play Store, from your browser only. You can switch it off again afterwards.)
+5. Tap **Install**. If Google Play Protect warns that it doesn't recognise the app, tap **More details**, then **Install anyway**.
+   It warns because the app isn't in the Play Store, not because anything was found.
+6. Open **Larva Counter**. The first time you take a photo it asks to use the camera: tap **While using the app**.
 
-## Install / update
-Download the APK from the latest release on this repo, open it, and allow installing from the browser when Android asks. Updates install over the top; saved counts stay.
+**Updating:** do steps 1–3 and 5 with the newer file. It installs over the old version, and your saved counts stay.
+**Don't uninstall** the app unless you've copied your saved counts off first (see below), because uninstalling deletes them.
 
-## Getting saved counts back (for retraining)
-- USB: plug the phone into the PC and copy `Android/data/io.github.grantrichter04.larvacounter/files/counts/` (or `adb pull /sdcard/Android/data/io.github.grantrichter04.larvacounter/files/counts`). **Uninstalling the app deletes this folder**, so copy it off first; updates keep it.
-- Or the **Export** button: zips everything and opens the share sheet.
+## Count a dish
 
-Each save is `<time>_<type>.jpg` + `.json` with: final `points`, model `auto_points`, `count`, `auto_count`, taps `added`/`removed`, `threshold`, `ring` (dish ring cx, cy, r in photo pixels, camera photos only), and `split` (about 1 in 10 is marked `test`, to be kept out of training so the next model can be checked fairly).
+1. Choose **Eggs** or **Larvae** at the top.
+2. Tap **Photo**. Hold the phone flat, straight above the dish, and line the dish's edge up with the white circle. Tap **Take photo**.
+3. A pink ring appears on each egg or larva the app found, and the number at the top is the count.
+   Anything outside the white circle is ignored.
+4. Fix any mistakes:
+   - **Tap a ring** to remove it (it wasn't an egg or larva).
+   - **Tap a spot with no ring** to add one (it missed one). Added rings are blue.
+   - **Pinch** to zoom in, **double-tap** to zoom back out, **Undo** reverses your last tap.
+5. Tap **Save**. The photo and rings are kept on the phone, out of your photo Gallery.
 
-## Models
-`app/src/main/assets/eggs.onnx`, `larvae.onnx`: TinyUNet point detectors (~0.4 M parameters, 1.6 MB) trained in the `larvae-screening` work folder (`src/detector.py`), exported with `tools/export_onnx.py`. Input: RGB 0..1, long side 1024, padded to a multiple of 8. Output: probability at local maxima (7x7). Default thresholds: eggs 0.5, larvae 0.35.
+**Gallery** counts a photo you already have instead of taking a new one.
 
-## Build
-Needs JDK 17+ and the Android SDK (`local.properties` → `sdk.dir`).
-```
-gradlew assembleRelease
-```
-Release signing reads `%USERPROFILE%\.larva-counter-signing\signing.properties` (key kept outside git; losing it means updates can't install over the old app).
+**The Fewer / More slider** sets how sure the app must be before it counts something.
+Slide towards **More** if it's missing real ones, towards **Fewer** if it's ringing specks or reflections.
+Moving it redoes all the rings and clears your taps, so use it before you start fixing. Usually you can leave it alone.
+
+**Saved** lists your past counts. Tap one to reopen it, fix the rings, and tap **Save** to update it.
+
+### Tips for good photos
+- The dish fills the white circle, phone flat (not tilted).
+- No lid, or at least no glare on it. Even light, no shadow of the phone over the dish.
+- If the photo is blurry, hold the phone a little higher.
+
+## Getting saved counts off the phone
+
+Saved counts are used to retrain the app so it gets better. Either:
+- Tap **Export**: it puts everything into one zip file and lets you send it (Drive, email, Teams, Nearby Share...), or
+- Plug the phone into a computer with a USB cable, choose **File transfer** on the phone, and copy the folder
+  `Android/data/io.github.grantrichter04.larvacounter/files/counts`.
+
+---
+
+## Technical details
+
+**Saved files.** Each save is `<time>_<type>.jpg` (photo, long side 2212 px) plus `<time>_<type>.json` with: `points` (final rings), `auto_points` (what the model found), `count`, `auto_count`, `added` / `removed` (your taps), `threshold`, `ring` (dish circle cx, cy, r in photo pixels; camera photos only), `edited` (if reopened and changed), and `split`: about 1 in 10 saves is marked `test`, to be kept out of training so the next model can be checked fairly.
+Command-line copy: `adb pull /sdcard/Android/data/io.github.grantrichter04.larvacounter/files/counts`.
+
+**Models.** `app/src/main/assets/eggs.onnx` and `larvae.onnx`: small U-Net point detectors (~0.4 M parameters, 1.6 MB each) trained from scratch on hand-checked dish photos, exported with `tools/export_onnx.py`. Input: RGB 0–1, long side 1024, padded to a multiple of 8. Output: probability at local maxima (7×7). Default thresholds: eggs 0.5, larvae 0.35. Run with ONNX Runtime on the phone's CPU.
+
+**Build.** Needs JDK 17+ and the Android SDK (`local.properties` → `sdk.dir`), then `gradlew assembleRelease`.
+Release builds are signed with a key kept outside the repo (path in `app/build.gradle.kts`). Updates only install over the old app if they're signed with the same key, so keep a backup of it.
