@@ -158,6 +158,14 @@
             android:textSize="13sp" />
 
         <Button
+            android:id="@+id/saved"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Saved"
+            android:textColor="#8AB4F8" />
+
+        <Button
             android:id="@+id/export"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"

@@ -21,17 +21,29 @@ import java.util.zip.ZipOutputStream
 object Storage {
     fun dir(ctx: Context): File = File(ctx.getExternalFilesDir(null), "counts").apply { mkdirs() }
 
-    fun save(ctx: Context, photo: Bitmap, info: JSONObject): String {
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val base = "${stamp}_${info.getString("type")}"
-        info.put("image", "$base.jpg")
+    /** New save, or with [existing] = an earlier save's name: rewrite only its dots (the photo is unchanged). */
+    fun save(ctx: Context, photo: Bitmap, info: JSONObject, existing: String? = null): String {
         val d = dir(ctx)
-        File(d, "$base.jpg").outputStream().use { photo.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-        File(d, "$base.json").writeText(info.toString(1))
+        val base = existing ?: run {
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            "${stamp}_${info.getString("type")}"
+        }
+        info.put("image", "$base.jpg")
+        // write, then force to storage (fsync) so a flat battery right after Save can't leave empty files
+        if (existing == null) java.io.FileOutputStream(File(d, "$base.jpg")).use {
+            photo.compress(Bitmap.CompressFormat.JPEG, 92, it); it.fd.sync()
+        }
+        val tmp = File(d, "$base.json.tmp")
+        java.io.FileOutputStream(tmp).use { it.write(info.toString(1).toByteArray()); it.fd.sync() }
+        tmp.renameTo(File(d, "$base.json"))
         return base
     }
 
-    fun count(ctx: Context) = dir(ctx).listFiles { f -> f.name.endsWith(".json") }?.size ?: 0
+    /** Saved .json files, newest first. */
+    fun saved(ctx: Context): List<File> =
+        dir(ctx).listFiles { f -> f.name.endsWith(".json") }?.sortedByDescending { it.name } ?: emptyList()
+
+    fun count(ctx: Context) = dir(ctx).listFiles { f -> f.name.endsWith(".json") && f.length() > 0 }?.size ?: 0
 
     /** Zip everything saved into the app cache, for the share sheet. */
     fun exportZip(ctx: Context): Pair<File, Int> {

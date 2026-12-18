@@ -57,6 +57,10 @@ class MainActivity : ComponentActivity() {
     /** dish ring in photo pixels (cx, cy, r) when the photo came from our camera screen */
     private var ring: FloatArray? = null
     private var settingSlider = false
+    private var settingKind = false
+    /** when reopening a saved count: its name and original record (kept: time, split, source, ring) */
+    private var editBase: String? = null
+    private var editInfo: JSONObject? = null
 
     private val takePhoto = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val data = res.data ?: return@registerForActivityResult
@@ -66,6 +70,10 @@ class MainActivity : ComponentActivity() {
     }
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) load(uri, "gallery", null)
+    }
+    private val pickSaved = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val base = res.data?.getStringExtra(SavedActivity.EXTRA_BASE)
+        if (res.resultCode == RESULT_OK && base != null) loadSaved(base)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +88,7 @@ class MainActivity : ComponentActivity() {
 
         findViewById<RadioGroup>(R.id.kind).setOnCheckedChangeListener { _, id ->
             kind = if (id == R.id.larvae) Kind.LARVAE else Kind.EGGS
+            if (settingKind) return@setOnCheckedChangeListener
             setThresh(kind.thresh)
             if (photo != null) detect()
         }
@@ -103,6 +112,7 @@ class MainActivity : ComponentActivity() {
         findViewById<Button>(R.id.undo).setOnClickListener { undoLast() }
         findViewById<Button>(R.id.done).setOnClickListener { save() }
         findViewById<Button>(R.id.export).setOnClickListener { export() }
+        findViewById<Button>(R.id.saved).setOnClickListener { pickSaved.launch(Intent(this, SavedActivity::class.java)) }
         dots.onEdit = { e ->
             undo.add(e)
             if (e is DotView.Edit.Added) added++ else removed++
@@ -124,6 +134,7 @@ class MainActivity : ComponentActivity() {
 
     // ------------------------------------------------------------------ photo in
     private fun load(uri: Uri, src: String, ringFrac: FloatArray?) {
+        editBase = null; editInfo = null
         setBusy(true)
         worker.execute {
             try {
@@ -138,6 +149,50 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread { setBusy(false); toast("Couldn't open photo: ${e.message}") }
+            }
+        }
+    }
+
+    /** Reopen a saved count with its rings, to fix them. The model is re-run quietly so the slider still works. */
+    private fun loadSaved(base: String) {
+        setBusy(true)
+        worker.execute {
+            try {
+                val dir = Storage.dir(this)
+                val info = JSONObject(File(dir, "$base.json").readText())
+                val b = readPhoto(Uri.fromFile(File(dir, "$base.jpg")))
+                fun pts(key: String): ArrayList<FloatArray> {
+                    val a = info.optJSONArray(key) ?: return ArrayList()
+                    return (0 until a.length()).mapTo(ArrayList()) { i ->
+                        val p = a.getJSONArray(i); floatArrayOf(p.getDouble(0).toFloat(), p.getDouble(1).toFloat())
+                    }
+                }
+                val points = pts("points"); val auto = pts("auto_points")
+                runOnUiThread {
+                    editBase = base; editInfo = info
+                    photo = b; source = info.optString("source")
+                    result = null; runMs = 0
+                    ring = info.optJSONArray("ring")?.let { r -> floatArrayOf(r.getDouble(0).toFloat(), r.getDouble(1).toFloat(), r.getDouble(2).toFloat()) }
+                    dots.ring = ring
+                    val k = if (info.optString("type") == Kind.LARVAE.label) Kind.LARVAE else Kind.EGGS
+                    settingKind = true
+                    findViewById<RadioGroup>(R.id.kind).check(if (k == Kind.LARVAE) R.id.larvae else R.id.eggs)
+                    settingKind = false
+                    kind = k
+                    setThresh(info.optDouble("threshold", k.thresh.toDouble()).toFloat())
+                    hint.visibility = View.GONE
+                    dots.bitmap = b
+                    autoPoints = auto
+                    added = info.optInt("added"); removed = info.optInt("removed")
+                    dots.points = points
+                    // saved order: the model's rings first, then ones you added
+                    dots.autoCount = (points.size - added).coerceIn(0, points.size)
+                    undo.clear()
+                    dots.invalidate(); updateCount()
+                    detect(apply = false)
+                }
+            } catch (e: Exception) {
+                runOnUiThread { setBusy(false); toast("Couldn't open saved count: ${e.message}") }
             }
         }
     }
@@ -167,7 +222,7 @@ class MainActivity : ComponentActivity() {
     }
 
     // ------------------------------------------------------------------ count
-    private fun detect() {
+    private fun detect(apply: Boolean = true) {
         val b = photo ?: return
         val k = kind
         setBusy(true)
@@ -178,7 +233,7 @@ class MainActivity : ComponentActivity() {
                 val r = d.run(b)
                 val ms = SystemClock.elapsedRealtime() - t0
                 runOnUiThread {
-                    if (k == kind && b === photo) { result = r; runMs = ms; showResult() }
+                    if (k == kind && b === photo) { result = r; runMs = ms; if (apply) showResult() else updateCount() }
                     setBusy(false)
                 }
             } catch (e: Exception) {
@@ -205,7 +260,8 @@ class MainActivity : ComponentActivity() {
     private fun updateCount() {
         count.text = if (photo == null) "–" else dots.points.size.toString()
         val edits = if (added + removed > 0) " · you +$added −$removed" else ""
-        status.text = if (photo == null) statusIdle() else "Model ${autoPoints.size} in ${runMs} ms$edits"
+        val what = if (editBase != null) "Editing saved count · model ${autoPoints.size}" else "Model ${autoPoints.size} in ${runMs} ms"
+        status.text = if (photo == null) statusIdle() else "$what$edits"
     }
 
     private fun undoLast() {
@@ -224,36 +280,40 @@ class MainActivity : ComponentActivity() {
     // ------------------------------------------------------------------ save / export
     private fun save() {
         val b = photo ?: return toast("Take a photo first")
-        val info = JSONObject().apply {
+        val now = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(Date())
+        val old = editInfo
+        val info = (if (old != null) JSONObject(old.toString()) else JSONObject()).apply {
             put("type", kind.label)
-            put("time", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(Date()))
+            if (old == null) put("time", now) else put("edited", now)
             put("app_version", packageManager.getPackageInfo(packageName, 0).versionName)
             put("model", kind.asset)
             put("threshold", thresh.toDouble())
-            put("source", source)
+            if (old == null) put("source", source)
             put("width", b.width); put("height", b.height)
             put("auto_count", autoPoints.size)
             put("count", dots.points.size)
             put("added", added); put("removed", removed)
             // about 1 in 10 photos is kept aside to test the next model fairly
             ring?.let { c -> put("ring", Storage.pointsJson(listOf(c)).getJSONArray(0).put(Math.round(c[2] * 10) / 10.0)) }
-            put("split", if (Math.random() < 0.1) "test" else "train")
+            if (old == null) put("split", if (Math.random() < 0.1) "test" else "train")
             put("points", Storage.pointsJson(dots.points))
             put("auto_points", Storage.pointsJson(autoPoints))
         }
         val n = dots.points.size
+        val existing = editBase
         setBusy(true)
         worker.execute {
-            val msg = try { Storage.save(this, b, info); "Saved: $n ${kind.label}" } catch (e: Exception) { "Save failed: ${e.message}" }
+            val msg = try { Storage.save(this, b, info, existing); (if (existing != null) "Updated: " else "Saved: ") + "$n ${kind.label}" } catch (e: Exception) { "Save failed: ${e.message}" }
             runOnUiThread {
                 setBusy(false); toast(msg)
-                if (msg.startsWith("Saved")) clear()
+                if (msg.startsWith("Saved") || msg.startsWith("Updated")) clear()
             }
         }
     }
 
     private fun clear() {
         photo = null; result = null; autoPoints = emptyList(); ring = null; dots.ring = null
+        editBase = null; editInfo = null
         dots.points = ArrayList(); dots.autoCount = 0; dots.bitmap = null
         undo.clear(); added = 0; removed = 0
         hint.visibility = View.VISIBLE

@@ -23,8 +23,8 @@ android {
         applicationId = "io.github.grantrichter04.larvacounter"
         minSdk = 29          // Android 10+
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
         ndk { abiFilters += listOf("arm64-v8a") }  // phones only; add "x86_64" to test in the emulator
     }
 

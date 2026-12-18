@@ -7,6 +7,8 @@ Android app that counts zebrafish eggs or larvae in a dish photo, fully on the p
 3. Tap a ring to remove it, tap a missed one to add it (blue). Pinch to zoom, double-tap to zoom out. **Undo** reverses the last tap.
 4. **Save** stores the photo plus the final rings in the app's own folder on the phone (kept out of the Gallery). **Gallery** counts an existing photo instead (no ring, so nothing is ignored).
 
+**Saved** lists past counts (newest first). Tap one to reopen it with its rings, fix them, and **Save** again: it updates that count in place (keeps its original time and test/train split, adds an `edited` time).
+
 The **Fewer / More** slider changes how sure the model must be before it counts something; moving it clears your taps.
 
 ## Install / update
